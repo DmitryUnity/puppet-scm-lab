@@ -1,17 +1,17 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Искра • Защитное поле</title>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Искра • Последние врата</title>
 <style>
 *{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#172b46,#080f1e 75%);color:#f3f7ff;font:16px system-ui;margin:0;min-height:100vh}main{width:min(94vw,760px);margin:auto;padding:22px 0}header,nav,footer,.hud{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font-size:30px;letter-spacing:5px;margin:0}i{color:#5cede0;font-style:normal}small{color:#9db1ce;letter-spacing:2px}button,.file{font:inherit;color:inherit;border:1px solid #3a4c69;border-radius:10px;background:#192842;padding:9px 15px;cursor:pointer;touch-action:manipulation}button:hover,.file:hover{background:#304569}#start{background:#65f4d4;color:#09213a;font-weight:bold;border:none}.hud{margin:18px 0 10px;padding:12px;background:#142039;border-radius:12px;font-weight:600;font-size:15px}canvas{width:100%;display:block;border-radius:15px;background:#060e1c;touch-action:none}p{color:#c4d3ea;line-height:1.45;margin:12px 0}nav{justify-content:center}nav button{width:58px;font-size:21px}footer{font-size:13px;color:#a5b7d3;margin-top:16px}#msg{color:#7bf4d8;font-weight:bold}#pause{margin-left:auto}@media(max-width:500px){button,.file{padding:7px 9px}h1{font-size:22px}.hud{font-size:13px}small{font-size:10px}}
 </style>
-<main><header><div><small>ВЕРСИЯ 3.0 / Защитное поле</small><h1><i>✦</i> ИСКРА</h1></div><button id="pause">Пауза</button><button id="start">Играть</button></header>
+<main><header><div><small>ВЕРСИЯ 4.0 / Последние врата</small><h1><i>✦</i> ИСКРА</h1></div><button id="pause">Пауза</button><button id="start">Играть</button></header>
 <div class="hud"><span id="score"></span><span id="life"></span><span id="power"></span></div>
 <canvas width="1520" height="1040" id="field" aria-label="Игровое поле"></canvas>
-<p id="msg" role="status"></p><p>Уклоняйся от двух патрулей. Зелёный плюс даёт 6 секунд защиты. Собери все голубые кристаллы.</p>
+<p id="msg" role="status"></p><p>Три патруля и три жизни. Используй зелёные щиты, собери кристаллы и доберись до фиолетовых врат внизу справа.</p>
 <nav><button data-d="2" aria-label="Влево">←</button><button data-d="3" aria-label="Вверх">↑</button><button data-d="1" aria-label="Вниз">↓</button><button data-d="0" aria-label="Вправо">→</button></nav>
 <footer>Стрелки / WASD · Пробел — пауза · R — заново <label class="file">Загрузить game.json<input hidden type="file" accept=".json" id="load"></label></footer></main>
 <script>
-const $=id=>document.getElementById(id),ctx=$('field').getContext('2d'),D=[1,19,-1,-19],V=3;
+const $=id=>document.getElementById(id),ctx=$('field').getContext('2d'),D=[1,19,-1,-19],V=4;
 ctx.scale(2,2);
-let cfg={"lives": 7, "step_ms": 160, "bots": 2};
+let cfg={"lives": 3, "step_ms": 140, "bots": 3};
 let board,loot,boost,p,bots,dir,next,hp,shield,safe,time,state,last,total,source='Встроенные настройки',goal=225;
 function build(){
  board=new Set();
