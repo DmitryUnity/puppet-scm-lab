@@ -1,0 +1,57 @@
+name: Puppet SCM
+on:
+  push:
+    paths:
+      - game.json
+      - game.pp
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Установка Puppet
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y puppet-agent
+          puppet --version
+      - name: Проверка манифеста и настроек
+        run: |
+          puppet parser validate game.pp
+          python3 - <<'PY'
+          import json
+          c = json.load(open("game.json"))
+          for key, lo, hi in [("lives",1,9),("step_ms",100,500),("bots",0,3)]:
+              if type(c.get(key)) is not int or not lo <= c[key] <= hi:
+                  raise ValueError(key)
+          PY
+          sudo install -m 0644 game.json /opt/desired.json
+      - name: Эксперимент
+        shell: bash
+        run: |
+          file=/opt/game.json
+          echo "## Puppet SCM — $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo '| Этап | Код | game.json |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
+          report() {
+            printf '| %s | %s | `%s` |\n' "$1" "$2" "$(cat "$file")" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          check() {
+            local rc=0
+            sudo puppet apply --detailed-exitcodes game.pp || rc=$?
+            report "$1" "$rc"
+            test "$rc" = "$2"
+            cmp game.json "$file"
+          }
+          check 'Создание' 2
+          echo '{"lives": 0}' | sudo tee "$file"
+          sudo puppet apply --noop game.pp
+          test "$(cat "$file")" = '{"lives": 0}'
+          report 'Сбой и noop' '—'
+          check 'Исправление' 2
+          check 'Повтор' 0
