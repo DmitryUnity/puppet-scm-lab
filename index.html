@@ -1,0 +1,80 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Искра • Разведка</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#172b46,#080f1e 75%);color:#f3f7ff;font:16px system-ui;margin:0;min-height:100vh}main{width:min(94vw,760px);margin:auto;padding:22px 0}header,nav,footer,.hud{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font-size:30px;letter-spacing:5px;margin:0}i{color:#5cede0;font-style:normal}small{color:#9db1ce;letter-spacing:2px}button,.file{font:inherit;color:inherit;border:1px solid #3a4c69;border-radius:10px;background:#192842;padding:9px 15px;cursor:pointer;touch-action:manipulation}button:hover,.file:hover{background:#304569}#start{background:#65f4d4;color:#09213a;font-weight:bold;border:none}.hud{margin:18px 0 10px;padding:12px;background:#142039;border-radius:12px;font-weight:600;font-size:15px}canvas{width:100%;display:block;border-radius:15px;background:#060e1c;touch-action:none}p{color:#c4d3ea;line-height:1.45;margin:12px 0}nav{justify-content:center}nav button{width:58px;font-size:21px}footer{font-size:13px;color:#a5b7d3;margin-top:16px}#msg{color:#7bf4d8;font-weight:bold}#pause{margin-left:auto}@media(max-width:500px){button,.file{padding:7px 9px}h1{font-size:22px}.hud{font-size:13px}small{font-size:10px}}
+</style>
+<main><header><div><small>ВЕРСИЯ 1.0 / Разведка</small><h1><i>✦</i> ИСКРА</h1></div><button id="pause">Пауза</button><button id="start">Играть</button></header>
+<div class="hud"><span id="score"></span><span id="life"></span><span id="power"></span></div>
+<canvas width="1520" height="1040" id="field" aria-label="Игровое поле"></canvas>
+<p id="msg" role="status"></p><p>Ты управляешь золотым кораблём. Собери все голубые кристаллы. Корабль движется сам до стены, поворот можно задать заранее.</p>
+<nav><button data-d="2" aria-label="Влево">←</button><button data-d="3" aria-label="Вверх">↑</button><button data-d="1" aria-label="Вниз">↓</button><button data-d="0" aria-label="Вправо">→</button></nav>
+<footer>Стрелки / WASD · Пробел — пауза · R — заново <label class="file">Загрузить game.json<input hidden type="file" accept=".json" id="load"></label></footer></main>
+<script>
+const $=id=>document.getElementById(id),ctx=$('field').getContext('2d'),D=[1,19,-1,-19],V=1;
+ctx.scale(2,2);
+let cfg={"lives": 3, "step_ms": 200, "bots": 0};
+let board,loot,boost,p,bots,dir,next,hp,shield,safe,time,state,last,total,source='Встроенные настройки',goal=225;
+function build(){
+ board=new Set();
+ for(let y=1;y<=11;y++)for(let x=1;x<=17;x++)if(x%2||y%2)board.add(y*19+x);
+ // Оставляем связный каркас, затем добавляем поперечные проходы.
+ for(let y=2;y<=10;y+=2)for(let x=3;x<=15;x+=2)if((x+3*y+V)%5<2)board.delete(y*19+x);
+ for(let y=3;y<=9;y+=2)for(let x=2;x<=16;x+=2)if((3*x+y+V)%7===0&&board.has((y-1)*19+x-1)&&board.has((y-1)*19+x+1))board.delete(y*19+x);
+}
+function spawn(){p=20;dir=next=-1;bots=[36,210,104].slice(0,cfg.bots).map((pos,i)=>({pos,prev:-1,wait:500+230*i}));safe=1700;shield=0}
+function status(s,m){state=s;$('msg').textContent=m;$('pause').textContent=s==='pause'?'Дальше':'Пауза';$('start').textContent=s==='ready'?'Играть':'Заново'}
+function reset(run=false){
+ build();spawn();time=0;hp=cfg.lives;
+ loot=new Set([...board].filter(k=>k!==20&&(V!==4||k!==goal)&&((k%19)%2&&Math.floor(k/19)%2)));
+ boost=new Set(V>=3?[28,218,115]:[]);for(let k of boost)loot.delete(k);
+ total=loot.size;status(run?'run':'ready',run?'Собери все кристаллы':source+' · Выбери направление');draw()
+}
+function toggle(){if(state==='run')status('pause','Пауза');else if(state==='pause')status('run','Собери все кристаллы')}
+function turn(d){if(state==='ready')status('run','Собери все кристаллы');if(state==='run')next=d}
+function hit(){
+ if(!safe&&!shield&&bots.some(b=>b.pos===p)){
+ if(--hp===0)status('lost','Корабль потерян. Нажми «Заново»');else{spawn();$('msg').textContent='Удар! Выбери направление заново'}return true}
+ return false
+}
+function step(dt){
+ if(dir<0&&next<0)return;
+ shield=Math.max(0,shield-dt);safe=Math.max(0,safe-dt);time+=dt;
+ if(time>=cfg.step_ms){
+ time-=cfg.step_ms;if(board.has(p+D[next]))dir=next;if(board.has(p+D[dir]))p+=D[dir];
+ loot.delete(p);if(boost.delete(p))shield=6000;
+ if(hit())return;
+ if(!loot.size){if(V!==4||p===goal){status('win','Маршрут пройден! Все кристаллы собраны.');return}$('msg').textContent='Врата открыты! Лети в правый нижний угол'}
+ }
+ for(let b of bots){
+ b.wait-=dt;if(b.wait>0)continue;b.wait=cfg.step_ms*1.75;
+ let a=D.map(d=>b.pos+d).filter(k=>board.has(k)&&k!==b.prev);
+ let dest=a.length?a[Math.floor(Math.random()*a.length)]:b.prev;b.prev=b.pos;b.pos=dest;if(hit())return
+ }
+}
+function disc(r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill()}
+function poly(points,color){ctx.beginPath();for(let [x,y] of points)ctx.lineTo(x,y);ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+function at(k,f){ctx.save();ctx.translate(k%19*40+20,Math.floor(k/19)*40+20);f();ctx.restore()}
+function ring(r,c){ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.strokeStyle=c;ctx.lineWidth=3;ctx.stroke()}
+function draw(){
+ ctx.clearRect(0,0,760,520);
+ for(let k=0;k<247;k++)if(!board.has(k))at(k,()=>{
+ ctx.beginPath();ctx.roundRect(-18,-18,36,36,8);ctx.fillStyle='#152c4e';ctx.fill();ctx.strokeStyle='#295480';ctx.stroke();ctx.fillStyle='#214168';ctx.fillRect(-10,-13,20,2)});
+ for(let k of loot)at(k,()=>{disc(10,'#4de8fc18');poly([[0,-7],[6,0],[0,7],[-6,0]],'#71eaff')});
+ for(let k of boost)at(k,()=>{ring(12,'#73ffc2');ctx.fillStyle='#73ffc2';ctx.fillRect(-7,-2,14,4);ctx.fillRect(-2,-7,4,14)});
+ if(V===4)at(goal,()=>{ring(15,loot.size?'#935bb0':'#61ffb8');ring(8,'#d390ff')});
+ for(let b of bots)at(b.pos,()=>{disc(15,'#fa597a');disc(10,'#511b40');ctx.fillStyle='#fff';ctx.fillRect(-6,-2,12,4)});
+ at(p,()=>{if(shield||safe&&bots.length)ring(18,shield?'#72ffaf':'#ffdf93');ctx.rotate(Math.max(0,dir)*Math.PI/2);poly([[-13,-13],[17,0],[-13,13],[-7,0]],'#ffcb61');disc(4,'#633526')});
+ $('score').textContent='♦  '+(total-loot.size)+' / '+total;$('life').textContent='♥  '+hp;
+ $('power').textContent=shield?'Щит · '+Math.ceil(shield/1000)+' с':'Шаг · '+cfg.step_ms+' мс';
+}
+function frame(t){let dt=Math.min(80,t-last||0);last=t;if(state==='run'){step(dt);draw()}requestAnimationFrame(frame)}
+$('start').onclick=()=>reset(true);$('pause').onclick=toggle;
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>turn(+b.dataset.d));
+onkeydown=e=>{let d=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','KeyD','KeyS','KeyA','KeyW'].indexOf(e.code);
+if(d>=0){e.preventDefault();turn(d%4)}if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}if(e.code==='KeyR')reset(true)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='run')toggle()});
+$('load').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let c=JSON.parse(await f.text());
+if(!Number.isInteger(c.lives)||c.lives<1||c.lives>9||!Number.isInteger(c.step_ms)||c.step_ms<100||c.step_ms>500||!Number.isInteger(c.bots)||c.bots<0||c.bots>3)throw Error();
+cfg=c;source='Настройки из JSON';reset()}catch{$('msg').textContent='Ошибка JSON. Проверь lives, step_ms и bots.'}finally{e.target.value=''}};
+reset();requestAnimationFrame(frame);
+</script></html>
+
